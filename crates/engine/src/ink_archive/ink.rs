@@ -185,7 +185,8 @@ pub(super) fn read(
         }
         if !m.bytes(1).is_empty() {
             metadata.insert(m.bytes(1), (m.number(3) == 1, m.number(9)));
-        } else if m.bytes(7).is_empty() {
+        } else if m.bytes(7).is_empty() && m.bytes(13).is_empty() {
+            // Typed text (field 13) is converted separately; anything else is unknown.
             partial = true;
         }
         Ok(())

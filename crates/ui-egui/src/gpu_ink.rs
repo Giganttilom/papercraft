@@ -3030,7 +3030,7 @@ fn update_zoom_settle_state(
     } else if let Some(since) = cache.pending_zoom_rebake_since_s {
         let elapsed = now_s - since;
         // NaN or clock anomalies count as settled so the layers never get stuck.
-        if elapsed.is_nan() || elapsed < 0.0 || elapsed >= ZOOM_SETTLE_S {
+        if !(0.0..ZOOM_SETTLE_S).contains(&elapsed) {
             cache.pending_zoom_rebake_since_s = None;
             true
         } else {

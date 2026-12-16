@@ -958,7 +958,6 @@ fn segment_contact_range(
     if db <= hit_r {
         record_t(tb);
     }
-    drop(record_t);
 
     if !(t_lo.is_finite() && t_hi.is_finite()) {
         let candidates = [(dq0, 0.0), (dq1, 1.0), (da, ta), (db, tb)];

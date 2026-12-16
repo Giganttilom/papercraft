@@ -35,7 +35,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Match .pcraft / .pcraftpkg / .ncraft URIs when providers omit MIME type -->
+            <!-- Match .pcraft / .pcraftpkg / .ncraft / notebook archive URIs when providers omit MIME type -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -59,6 +59,9 @@
                 <data android:pathPattern=".*\\.goodnotes" />
                 <data android:pathPattern=".*\\..*\\.ncraft" />
                 <data android:pathPattern=".*\\..*\\.goodnotes" />
+                <data android:pathPattern=".*\\.zip" />
+                <data android:pathPattern=".*\\..*\\.zip" />
+                <data android:pathPattern=".*\\.ZIP" />
             </intent-filter>
 
             <!-- Match .pcraft / .pcraftpkg / .ncraft URIs when providers attach a MIME type -->
@@ -86,6 +89,9 @@
                 <data android:pathPattern=".*\\.goodnotes" />
                 <data android:pathPattern=".*\\..*\\.ncraft" />
                 <data android:pathPattern=".*\\..*\\.goodnotes" />
+                <data android:pathPattern=".*\\.zip" />
+                <data android:pathPattern=".*\\..*\\.zip" />
+                <data android:pathPattern=".*\\.ZIP" />
             </intent-filter>
 
             <!-- Match opaque content:// URIs from Downloads/Drive/mail and PDF files -->
@@ -101,9 +107,11 @@
                 <data android:mimeType="application/vnd.papercraft.notebook" />
                 <data android:mimeType="application/vnd.papercraft.package" />
                 <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
             </intent-filter>
 
-            <!-- Support Android Share sheet for PaperCraft packages, notebooks, and PDFs -->
+            <!-- Support Android Share sheet for PaperCraft packages, notebooks, notebook archives, and PDFs -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -113,6 +121,8 @@
                 <data android:mimeType="application/vnd.papercraft.notebook" />
                 <data android:mimeType="application/vnd.papercraft.package" />
                 <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
             </intent-filter>
         </activity>
     </application>

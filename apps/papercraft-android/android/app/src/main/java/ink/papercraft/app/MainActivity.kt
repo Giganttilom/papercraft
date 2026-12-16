@@ -47,7 +47,7 @@ import kotlin.math.min
 class MainActivity : GameActivity() {
 
     companion object {
-        private const val MAX_READ_BYTES = 128 * 1024 * 1024
+        private const val MAX_READ_BYTES = 512 * 1024 * 1024
         private const val ACTION_HISTORICAL_MOVE = -2
         private const val IME_SESSION_FLAG_PASSWORD = 1
         private const val IME_SESSION_FLAG_MULTILINE = 2
@@ -60,7 +60,7 @@ class MainActivity : GameActivity() {
     }
 
     private class UnsupportedExternalFileException(displayName: String) : IllegalArgumentException(
-        "Unsupported file \"$displayName\". PaperCraft opens .pcraft, .goodnotes, .pcraftpkg, and .pdf files.",
+        "Unsupported file \"$displayName\". PaperCraft opens .pcraft, .pcraftpkg, .pdf, and zipped notebook or folder exports.",
     )
 
     @Volatile
@@ -944,11 +944,46 @@ class MainActivity : GameActivity() {
         return false
     }
 
+    private fun knownUriSize(uri: Uri): Long {
+        return try {
+            contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+        } catch (_: Throwable) {
+            -1L
+        }
+    }
+
     private fun readUriBytesBounded(
         uri: Uri,
         validateExternalHeader: Boolean,
         displayName: String,
     ): ByteArray {
+        val size = knownUriSize(uri)
+        if (size > MAX_READ_BYTES) {
+            throw IllegalStateException("File exceeds 512 MiB limit")
+        }
+        // Read large files straight into one exact-size array instead of buffering twice.
+        if (size in 1..MAX_READ_BYTES.toLong()) {
+            val exact = ByteArray(size.toInt())
+            var filled = 0
+            contentResolver.openInputStream(uri)?.use { input ->
+                while (filled < exact.size) {
+                    val n = input.read(exact, filled, exact.size - filled)
+                    if (n <= 0) break
+                    filled += n
+                }
+                if (filled == exact.size && input.read() != -1) {
+                    filled = -1
+                }
+            } ?: throw IllegalStateException("Input stream unavailable")
+            if (filled == exact.size) {
+                if (validateExternalHeader &&
+                    !looksLikeSupportedExternalHeader(exact, min(exact.size, 1024))
+                ) {
+                    throw UnsupportedExternalFileException(displayName)
+                }
+                return exact
+            }
+        }
         val out = ByteArrayOutputStream()
         val buf = ByteArray(16 * 1024)
         contentResolver.openInputStream(uri)?.use { input ->
@@ -959,7 +994,7 @@ class MainActivity : GameActivity() {
                 if (n <= 0) break
                 total += n
                 if (total > MAX_READ_BYTES) {
-                    throw IllegalStateException("File exceeds 128 MiB limit")
+                    throw IllegalStateException("File exceeds 512 MiB limit")
                 }
                 out.write(buf, 0, n)
                 if (!headerChecked && total >= 1024) {

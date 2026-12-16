@@ -215,7 +215,7 @@ const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "notebook.load",
         label: "Open Notebook",
-        description: "Open a .pcraft, .ncraft, or .goodnotes file in the library",
+        description: "Open a .pcraft or .ncraft notebook, or import a zipped ink notebook or exported notebook folder (.goodnotes, .zip) into the library",
     },
     CommandSpec {
         id: "package.export",
@@ -5280,6 +5280,66 @@ fn insert_loaded_document(
     }))
 }
 
+/// Lower-cased folder path and each of its parents (`a`, `a/b`, `a/b/c`).
+fn folder_prefixes(path: &str) -> Vec<String> {
+    let clean = sanitize_folder_path(path).to_lowercase();
+    let mut out = Vec::new();
+    let mut prefix = String::new();
+    for part in clean.split('/').filter(|p| !p.is_empty()) {
+        if !prefix.is_empty() {
+            prefix.push('/');
+        }
+        prefix.push_str(part);
+        out.push(prefix.clone());
+    }
+    out
+}
+
+/// Returns `title`, or `title (2)`, `title (3)`, ... when the folder already holds it.
+fn unique_notebook_title(session: &Session, folder: &str, title: &str) -> String {
+    let base = sanitize_notebook_title(title);
+    let taken: HashSet<String> = session
+        .notebooks
+        .iter()
+        .filter(|nb| nb.folder_path.to_lowercase() == folder.to_lowercase())
+        .map(|nb| nb.title.to_lowercase())
+        .collect();
+    if !taken.contains(&base.to_lowercase()) {
+        return base;
+    }
+    (2..10_000)
+        .map(|n| sanitize_notebook_title(&format!("{base} ({n})")))
+        .find(|candidate| !taken.contains(&candidate.to_lowercase()))
+        .unwrap_or(base)
+}
+
+/// JSON result of an archive import for `notebook.load`.
+fn archive_report_json(report: &crate::ArchiveImportReport) -> Value {
+    let pairs = |items: &[(String, String)]| {
+        items
+            .iter()
+            .map(|(notebook, note)| json!({ "notebook": notebook, "message": note }))
+            .collect::<Vec<_>>()
+    };
+    let mut value = json!({
+        "notebookIndex": report.first_notebook,
+        "title": report.notebook_titles.first(),
+        "pageCount": report.pages_imported,
+        "folderExport": report.folder_export,
+        "foldersCreated": report.folders_created,
+        "notebooksImported": report.notebooks_imported,
+        "notebooks": report.notebook_titles,
+        "unsupported": pairs(&report.unsupported),
+        "failed": pairs(&report.failed),
+        "ignoredFiles": report.ignored_files,
+        "summary": report.status_line(),
+    });
+    if let Some((_, warning)) = report.unsupported.first() {
+        value["warning"] = json!(format!("{warning} Keep the original file."));
+    }
+    value
+}
+
 /// Validated and parsed PDF import payload ready to commit into a [`Session`] without further I/O.
 pub struct PreparedPdfImport {
     pub bytes: Arc<Vec<u8>>,
@@ -5720,7 +5780,8 @@ impl Session {
         Ok(bytes)
     }
 
-    /// Loads a native notebook or imports a zipped ink archive directly from raw bytes (used by browser file pickers and drag-and-drop).
+    /// Loads a native notebook or imports a zipped ink notebook or exported notebook folder
+    /// directly from raw bytes (used by file pickers, drag-and-drop and the CLI).
     pub fn load_notebook_bytes(
         &mut self,
         bytes: &[u8],
@@ -5728,26 +5789,159 @@ impl Session {
         replace_active: bool,
     ) -> Result<Value, EngineError> {
         let id = "notebook.load";
-        let (doc, partial) = if bytes.starts_with(b"PK\x03\x04") {
-            crate::ink_archive::import(bytes, source_name)
-                .map_err(|message| invalid(id, message))?
-        } else {
-            (
-                load_document_bytes(bytes)
-                    .map_err(|err| invalid(id, format!("invalid .pcraft notebook: {err}")))?,
-                false,
-            )
-        };
-        let mut result = insert_loaded_document(id, self, doc, source_name, replace_active, true)?;
-        if partial {
-            let warning =
-                "Some page items or backgrounds could not be imported. Keep the original file.";
-            self.last_export_status = Some(format!("Opened {}. {warning}", self.doc.title));
-            result["warning"] = json!(warning);
+        if bytes.starts_with(b"PK\x03\x04") {
+            let mut job = crate::ArchiveImport::open(bytes.to_vec(), source_name)
+                .map_err(|message| invalid(id, message))?;
+            while !job.step() {}
+            let report = self.apply_archive_import(job.finish(), true)?;
+            return Ok(archive_report_json(&report));
         }
-        Ok(result)
+        let doc = load_document_bytes(bytes)
+            .map_err(|err| invalid(id, format!("invalid .pcraft notebook: {err}")))?;
+        insert_loaded_document(id, self, doc, source_name, replace_active, true)
     }
 
+    /// Adds the notebooks and folders of a finished archive import to the library.
+    ///
+    /// Existing notebooks are never replaced: imported notebooks get fresh identifiers,
+    /// titles that already exist in the same folder get a numbered suffix, folders with
+    /// the same name are merged and keep any color the user already chose.
+    ///
+    /// With `persist_now == false` the new notebooks stay dirty for the next (background)
+    /// autosave instead of being written synchronously.
+    ///
+    /// # Errors
+    /// Fails without changing the library when nothing could be imported.
+    pub fn apply_archive_import(
+        &mut self,
+        prepared: crate::PreparedArchiveImport,
+        persist_now: bool,
+    ) -> Result<crate::ArchiveImportReport, EngineError> {
+        let id = "notebook.load";
+        let crate::PreparedArchiveImport {
+            notebooks,
+            folders,
+            mut report,
+        } = prepared;
+        // Folders implied only by notebooks that failed to convert are not created.
+        let folders: Vec<(String, Option<Color>)> = folders
+            .into_iter()
+            .filter(|f| {
+                f.explicit
+                    || notebooks
+                        .iter()
+                        .any(|nb| folder_path_suffix(&nb.doc.folder_path, &f.path).is_some())
+            })
+            .map(|f| (f.path, f.color))
+            .collect();
+        if notebooks.is_empty() && (folders.is_empty() || !report.folder_export) {
+            let reason = match report.failed.as_slice() {
+                [(_, reason)] if !report.folder_export => reason.clone(),
+                [] => "No notebooks were found in the file.".to_owned(),
+                [(_, reason)] => format!("The notebook could not be imported: {reason}"),
+                failed => format!(
+                    "None of the {} notebooks could be imported: {}",
+                    failed.len(),
+                    failed[0].1
+                ),
+            };
+            return Err(invalid(id, reason));
+        }
+        self.sync_active_notebook_slot();
+        let mut known: HashSet<String> = HashSet::new();
+        for path in self
+            .prefs
+            .library_folders
+            .iter()
+            .chain(self.notebooks.iter().map(|nb| &nb.folder_path))
+        {
+            known.extend(folder_prefixes(path));
+        }
+        let mut created = 0;
+        let mut tracked = self.prefs.library_folders.clone();
+        for (path, _) in &folders {
+            for prefix in folder_prefixes(path) {
+                if known.insert(prefix) {
+                    created += 1;
+                }
+            }
+            tracked.push(path.clone());
+        }
+        report.folders_created = created;
+        if !folders.is_empty() {
+            self.prefs.library_folders = sanitize_library_folders(&tracked);
+            for (path, color) in &folders {
+                if let Some(color) = color
+                    && self.prefs.folder_color(path).is_none()
+                {
+                    self.prefs.set_folder_color(path, Some(*color));
+                }
+            }
+            self.prefs = self.prefs.sanitized();
+            self.persist_prefs_best_effort();
+            self.sync_mark_prefs_dirty();
+        }
+        let source = report.source_name.clone();
+        for notebook in notebooks {
+            let mut doc = notebook.doc;
+            doc.title = unique_notebook_title(self, &doc.folder_path, &doc.title);
+            let title = doc.title.clone();
+            let pages = doc.page_count();
+            match insert_loaded_document(id, self, doc, Some(&source), false, false) {
+                Ok(_) => {
+                    report.notebooks_imported += 1;
+                    report.pages_imported += pages;
+                    report.notebook_titles.push(title);
+                    report.first_notebook.get_or_insert(self.active_notebook);
+                }
+                Err(err) => report.failed.push((title, err.to_string())),
+            }
+        }
+        if report.flattened > 0 {
+            report.unsupported.push((
+                report.source_name.clone(),
+                format!(
+                    "{} nested deeper than {} levels {} placed in the deepest supported folder.",
+                    if report.flattened == 1 {
+                        "1 item".to_owned()
+                    } else {
+                        format!("{} items", report.flattened)
+                    },
+                    papercraft_doc::MAX_FOLDER_DEPTH,
+                    if report.flattened == 1 { "was" } else { "were" },
+                ),
+            ));
+        }
+        let missing = folders
+            .iter()
+            .filter(|(path, _)| {
+                !self
+                    .prefs
+                    .library_folders
+                    .iter()
+                    .any(|f| f.eq_ignore_ascii_case(path))
+                    && !self
+                        .notebooks
+                        .iter()
+                        .any(|nb| folder_path_suffix(&nb.folder_path, path).is_some())
+            })
+            .count();
+        if missing > 0 {
+            report.unsupported.push((
+                report.source_name.clone(),
+                format!(
+                    "{missing} empty folder{} could not be added because the library folder limit was reached.",
+                    if missing == 1 { "" } else { "s" }
+                ),
+            ));
+        }
+        if persist_now && report.notebooks_imported > 0 {
+            self.persist_library_best_effort();
+        }
+        self.bump_revision();
+        self.last_export_status = Some(report.status_line());
+        Ok(report)
+    }
     /// Exports custom stickers and their folder metadata without including notebooks or preferences.
     pub fn export_sticker_pack_bytes(&mut self) -> Result<Vec<u8>, EngineError> {
         self.export_sticker_pack_bytes_for_filter(None, false)

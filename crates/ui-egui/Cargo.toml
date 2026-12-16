@@ -28,5 +28,8 @@ winit.workspace = true
 [target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))'.dependencies]
 papercraft-updater.workspace = true
 
+[dev-dependencies]
+zip = { version = "9.7", default-features = false }
+
 [lints]
 workspace = true

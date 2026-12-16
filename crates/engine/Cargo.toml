@@ -25,6 +25,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 zip = { version = "9.7", default-features = false, features = ["deflate-flate2"] }
 lz4_flex = { version = "0.13", default-features = false, features = ["std", "safe-decode", "safe-encode"] }
+yrs = { version = "0.28", default-features = false }
+unicode-normalization = "0.1"
 
 [lints]
 workspace = true

@@ -63,11 +63,12 @@ are documented in THIRD-PARTY-LICENSES.md and ATTRIBUTION.md.
   * icu4x / unicode-* data crates: Unicode-3.0.
 
 Notebook archive import
-zip and lz4_flex
+zip, lz4_flex, and yrs
 The MIT License (MIT)
 
 Copyright (c) 2014 Mathijs van de Nes
 Copyright (c) 2020 Pascal Seitz
+Copyright (c) 2020 Bartosz Sypytkowski, Kevin Jahns
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

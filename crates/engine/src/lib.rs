@@ -20,6 +20,10 @@ pub use commands::{
     PackageImportSummary, PdfExportJob, PdfImportMode, PreparedPdfImport,
     prepare_pdf_import_from_bytes, prepare_pdf_import_from_path,
 };
+pub use ink_archive::{
+    ArchiveImport, ArchiveImportReport, ImportedNotebook, MAX_FOLDER_ARCHIVE_BYTES,
+    NotebookArchiveKind, PreparedArchiveImport, archive_kind,
+};
 pub use library::{
     AutosaveJob, LocalStorageStatus, PathIoCoordinator, TrashedNotebook, default_library_dir,
 };

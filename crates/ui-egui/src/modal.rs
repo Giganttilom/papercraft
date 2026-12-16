@@ -41,6 +41,7 @@ pub enum ActiveModal {
     InfinitePresetEditor,
     SaveSticker,
     AboutLicenses,
+    NotebookImport,
 }
 
 struct DialogSpec {
@@ -82,6 +83,7 @@ impl ActiveModal {
             Self::InfinitePresetEditor => 25,
             Self::SaveSticker => 23,
             Self::AboutLicenses => 26,
+            Self::NotebookImport => 27,
         }
     }
 
@@ -255,6 +257,13 @@ impl ActiveModal {
                 width: 480.0,
                 min_body_height: 0.0,
             },
+            Self::NotebookImport => DialogSpec {
+                icon: Icon::FolderOpen,
+                title: "Import Notebooks",
+                subtitle: "Converts handwriting, typed text, images and folders into editable notebooks.",
+                width: 480.0,
+                min_body_height: 0.0,
+            },
             Self::AboutLicenses => DialogSpec {
                 icon: Icon::Info,
                 title: "About & Licenses",
@@ -390,7 +399,8 @@ pub(crate) fn open(app: &mut PaperCraftApp, target: ActiveModal) {
         | ActiveModal::WelcomeBanner
         | ActiveModal::FirstNotebookDataNotice
         | ActiveModal::InfiniteTheme
-        | ActiveModal::AboutLicenses => {}
+        | ActiveModal::AboutLicenses
+        | ActiveModal::NotebookImport => {}
         ActiveModal::InfinitePresetEditor => {
             crate::infinite_preset_modal::ensure_initialized_from_session(app);
         }
@@ -852,6 +862,14 @@ fn show_inner_with_motion(
             motion,
             crate::licenses_modal::render_body,
             crate::licenses_modal::render_footer,
+        ),
+        ActiveModal::NotebookImport => show_dialog(
+            app,
+            ui,
+            active,
+            motion,
+            crate::notebook_import::render_body,
+            crate::notebook_import::render_footer,
         ),
     }
 }
@@ -2835,6 +2853,7 @@ mod tests {
             ActiveModal::InfinitePresetEditor,
             ActiveModal::SaveSticker,
             ActiveModal::AboutLicenses,
+            ActiveModal::NotebookImport,
         ];
         for (vp_name, vp, ppp) in viewports {
             for modal in modals {

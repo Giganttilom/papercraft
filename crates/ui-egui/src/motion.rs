@@ -154,7 +154,7 @@ fn reject_shake_storage_id(id: Id) -> Id {
 ///
 /// Returns `Some((offset_px, tint_intensity))` while active, or `None` once finished.
 pub fn reject_shake_sample(elapsed_s: f32) -> Option<(f32, f32)> {
-    if !elapsed_s.is_finite() || elapsed_s < 0.0 || elapsed_s >= REJECT_SHAKE_DURATION_S {
+    if !elapsed_s.is_finite() || !(0.0..REJECT_SHAKE_DURATION_S).contains(&elapsed_s) {
         return None;
     }
     let p = clamp01(elapsed_s / REJECT_SHAKE_DURATION_S);

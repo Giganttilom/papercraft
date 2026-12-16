@@ -31,6 +31,7 @@ pub(crate) mod math_highlight;
 pub mod modal;
 pub mod motion;
 pub mod new_notebook_modal;
+mod notebook_import;
 pub mod page_format_picker;
 pub mod pages_sidebar;
 pub mod pdf_view;
@@ -559,6 +560,8 @@ pub struct ViewState {
     pub image_insert_error: Option<String>,
     pub pdf_import_error: Option<String>,
     pub pdf_import_in_flight: Option<String>,
+    /// Progress and summary of the running or last notebook archive import.
+    pub notebook_import: Option<notebook_import::NotebookImportView>,
     pub pdf_import_target: PdfImportTarget,
     pub selected_text: Option<usize>,
     pub selected_object: Option<SelectedObject>,
@@ -808,6 +811,7 @@ impl Default for ViewState {
             image_insert_error: None,
             pdf_import_error: None,
             pdf_import_in_flight: None,
+            notebook_import: None,
             pdf_import_target: PdfImportTarget::NewNotebook,
             selected_text: None,
             selected_object: None,
@@ -1120,7 +1124,7 @@ impl FileDialogKind {
             Self::Pdf => &["pdf"],
             Self::Svg => &["svg"],
             Self::Png => &["png"],
-            Self::Pcraft => &["pcraft", "ncraft", "goodnotes"],
+            Self::Pcraft => &["pcraft", "ncraft", "goodnotes", "zip"],
             Self::Package => &["pcraftpkg", "ncraftpkg"],
             Self::StickerPack => &["pcraftstickers"],
         }
@@ -1833,6 +1837,7 @@ pub struct PaperCraftApp {
     startup_desktop_shortcut_synced: bool,
     #[cfg(not(target_arch = "wasm32"))]
     pdf_import_job: Option<PendingPdfImportState>,
+    notebook_import_job: Option<notebook_import::NotebookImportJob>,
     active_pdf_export: Option<ActivePdfExport>,
     pub(crate) pdf_export_stepped_in_show_ui: bool,
     active_print_job: Option<ActivePrintJob>,
@@ -1958,6 +1963,7 @@ impl PaperCraftApp {
             startup_desktop_shortcut_synced: false,
             #[cfg(not(target_arch = "wasm32"))]
             pdf_import_job: None,
+            notebook_import_job: None,
             active_pdf_export: None,
             pdf_export_stepped_in_show_ui: false,
             active_print_job: None,
@@ -2078,6 +2084,9 @@ impl PaperCraftApp {
         if is_picked_pdf(&picked) {
             let target = self.view.pdf_import_target;
             return self.import_pdf_from_picked(picked, target);
+        }
+        if notebook_import::is_notebook_archive(&picked) {
+            return notebook_import::start(self, picked);
         }
         let result = match picked {
             PickedOpenFile::Path(path) => self
@@ -3349,7 +3358,7 @@ impl PaperCraftApp {
     fn handle_native_dropped_bytes(&mut self, bytes: Vec<u8>, drop_pdf_target: PdfImportTarget) {
         if bytes.starts_with(b"PK\x03\x04") {
             let _ = self.load_picked_open_file(PickedOpenFile::Bytes {
-                name: "Imported notebook.goodnotes".to_string(),
+                name: "Imported notebooks.zip".to_string(),
                 bytes,
             });
         } else if papercraft_doc::looks_like_pdf_bytes(&bytes) {
@@ -4745,6 +4754,7 @@ impl PaperCraftApp {
         pdf_view::pump_completed_renders_with_worker(&ctx, self.hooks.web_pdf_worker.as_mut());
         #[cfg(not(target_arch = "wasm32"))]
         self.poll_async_pdf_import(&ctx);
+        notebook_import::poll(self, &ctx);
         self.poll_async_pdf_export(&ctx);
         self.pdf_export_stepped_in_show_ui = true;
         self.poll_async_print_job(&ctx);
@@ -12603,6 +12613,7 @@ mod tests {
             (modal::ActiveModal::InfinitePresetEditor, 0),
             (modal::ActiveModal::SaveSticker, 0),
             (modal::ActiveModal::AboutLicenses, 0),
+            (modal::ActiveModal::NotebookImport, 0),
         ];
         for (size, insets, label) in [
             (

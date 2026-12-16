@@ -1,6 +1,14 @@
-//! Read zipped ink notebooks locally, without extracting any paths to disk.
+//! Read zipped ink notebooks and exported notebook folders locally, without
+//! extracting any paths to disk.
+mod folder;
 mod ink;
+mod text;
 mod wire;
+
+pub use folder::{
+    ArchiveImport, ArchiveImportReport, ImportedNotebook, MAX_FOLDER_ARCHIVE_BYTES,
+    NotebookArchiveKind, PreparedArchiveImport, archive_kind,
+};
 
 use papercraft_compose::{PdfDocumentSummary, inspect_pdf, pdf_pt_to_page_size};
 use papercraft_doc::{
@@ -176,7 +184,18 @@ impl<'a> Backgrounds<'a> {
     }
 }
 
-pub(super) fn import(bytes: &[u8], name: Option<&str>) -> Result<(Document, bool)> {
+/// A converted notebook plus plain-English notes about content that could not be kept.
+pub struct Imported {
+    pub doc: Document,
+    pub warnings: Vec<String>,
+}
+
+fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// Converts one zipped ink notebook (the bytes of a single notebook archive).
+pub(crate) fn import(bytes: &[u8], name: Option<&str>) -> Result<Imported> {
     if bytes.len() > 256 << 20 {
         return Err(LIMIT);
     }
@@ -228,13 +247,21 @@ pub(super) fn import(bytes: &[u8], name: Option<&str>) -> Result<(Document, bool
     entries.sort_by_key(|(_, p)| p.map_or("", |v| v.order));
     let mut doc = Document::new(1224, 1584);
     doc.title = name
-        .and_then(|n| std::path::Path::new(n).file_stem())
-        .and_then(|n| n.to_str())
-        .unwrap_or("Imported notebook")
-        .to_owned();
+        .and_then(|n| n.rsplit(['/', '\\']).next())
+        .map(|n| {
+            n.rsplit_once('.')
+                .filter(|(stem, _)| !stem.is_empty())
+                .map_or(n, |(stem, _)| stem)
+        })
+        .map(folder::normalize_name)
+        .filter(|n| !n.trim().is_empty())
+        .unwrap_or_else(|| "Imported notebook".to_owned());
     doc.pages.clear();
     let mut budget = ink::Budget::default();
     let mut partial = false;
+    let mut chars = 0;
+    let mut unsupported = text::Unsupported::default();
+    let mut failed_text = 0;
     for (path, info) in entries {
         let template = info.and_then(|p| events.templates.get(p.template));
         partial |= template.is_none();
@@ -251,10 +278,44 @@ pub(super) fn import(bytes: &[u8], name: Option<&str>) -> Result<(Document, bool
             },
             &mut budget,
         )?;
+        let typed = text::read(&data, &mut chars)?;
         doc.pages.push(page);
+        unsupported.embeds += typed.unsupported.embeds;
+        unsupported.strikethrough |= typed.unsupported.strikethrough;
+        failed_text += typed.failed;
+        if !typed.blocks.is_empty() {
+            text::layout(&mut doc.pages, text::items(&typed.blocks, scale), scale);
+        }
+        if doc.pages.len() > 10000 {
+            return Err(LIMIT);
+        }
+    }
+    let mut warnings = Vec::new();
+    if partial {
+        warnings.push("Some page items or backgrounds could not be imported.".to_owned());
+    }
+    if failed_text > 0 {
+        warnings.push(format!(
+            "{} could not be read.",
+            plural(failed_text, "typed text element", "typed text elements")
+        ));
+    }
+    if unsupported.embeds > 0 {
+        warnings.push(format!(
+            "{} inside typed text {} skipped.",
+            plural(unsupported.embeds, "embedded object", "embedded objects"),
+            if unsupported.embeds == 1 {
+                "was"
+            } else {
+                "were"
+            }
+        ));
+    }
+    if unsupported.strikethrough {
+        warnings.push("Strikethrough text was imported without the strike line.".to_owned());
     }
     doc.load_active_from_pages();
-    Ok((doc, partial))
+    Ok(Imported { doc, warnings })
 }
 
 #[cfg(test)]

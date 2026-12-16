@@ -79,6 +79,7 @@ PaperCraft compiles and renders LaTeX math and chemistry expressions 100% locall
 | `thiserror` | `1.0.69`, `2.0.21` | David Tolnay | `MIT OR Apache-2.0` | `papercraft-engine`, `papercraft-format`, `papercraft-raster`, `papercraft-server-cli`, `papercraft-sync`, `papercraft-sync-protocol`, `workspace` | [github.com/dtolnay/thiserror](https://github.com/dtolnay/thiserror) |
 | `tokio` | `1.54.1` | Tokio Contributors | `MIT` | `papercraft-server-cli`, `workspace` | [github.com/tokio-rs/tokio](https://github.com/tokio-rs/tokio) |
 | `tray-icon` | `0.26.1` | Upstream contributors | `MIT OR Apache-2.0` | `papercraft-server`, `workspace` | [github.com/tauri-apps/tray-icon](https://github.com/tauri-apps/tray-icon) |
+| `unicode-normalization` | `0.1.26` | kwantam, Manish Goregaokar | `(MIT OR Apache-2.0) AND Unicode-3.0` | `papercraft-engine` | [github.com/unicode-rs/unicode-normalization](https://github.com/unicode-rs/unicode-normalization) |
 | `ureq` | `3.5.2` | Martin Algesten, Jacob Hoffman-Andrews | `MIT OR Apache-2.0` | `papercraft-sync`, `papercraft-updater`, `workspace` | [github.com/algesten/ureq](https://github.com/algesten/ureq) |
 | `uuid` | `1.29.2` | Upstream contributors | `Apache-2.0 OR MIT` | `papercraft-engine`, `papercraft-server-cli`, `papercraft-sync`, `papercraft-web`, `workspace` | [github.com/uuid-rs/uuid](https://github.com/uuid-rs/uuid) |
 | `wasm-bindgen` | `0.2.130` | The wasm-bindgen Developers | `MIT OR Apache-2.0` | `papercraft-web` | [github.com/wasm-bindgen/wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) |
@@ -86,6 +87,7 @@ PaperCraft compiles and renders LaTeX math and chemistry expressions 100% locall
 | `web-sys` | `0.3.107` | The wasm-bindgen Developers | `MIT OR Apache-2.0` | `papercraft-web` | [github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys) |
 | `winit` | `0.30.13` | The winit contributors, Pierre Krieger | `Apache-2.0` | `papercraft-android`, `papercraft-server`, `papercraft-ui-egui`, `workspace` | [github.com/rust-windowing/winit](https://github.com/rust-windowing/winit) |
 | `winres` | `0.1.12` | Max Resch | `MIT` | `papercraft (build)`, `papercraft-server (build)` | [github.com/mxre/winres](https://github.com/mxre/winres) |
+| `yrs` | `0.28.2` | Kevin Jahns, Bartosz Sypytkowski | `MIT` | `papercraft-engine` | [github.com/y-crdt/y-crdt/](https://github.com/y-crdt/y-crdt/) |
 | `zbus` | `5.19.0` | Zeeshan Ali Khan | `MIT` | `papercraft` | [github.com/z-galaxy/zbus/](https://github.com/z-galaxy/zbus/) |
 | `zip` | `9.9.0` | Mathijs van de Nes, Marli Frost, Ryan Levick, Chris Hennick | `MIT` | `papercraft-engine` | [github.com/zip-rs/zip2](https://github.com/zip-rs/zip2) |
 
@@ -93,12 +95,12 @@ PaperCraft compiles and renders LaTeX math and chemistry expressions 100% locall
 
 ## 4. Transitive Cargo License Summary & Preserved Upstream Notices
 
-All **583** third-party Cargo packages resolved in `Cargo.lock` use permissive, OSI/FSF-compatible licenses verified against [`deny.toml`](deny.toml). No copyleft-only crates are used (dual-licensed `self_cell` `Apache-2.0 OR GPL-2.0-only` and `r-efi` `MIT OR Apache-2.0 OR LGPL-2.1-or-later` are used under `Apache-2.0` / `MIT`).
+All **587** third-party Cargo packages resolved in `Cargo.lock` use permissive, OSI/FSF-compatible licenses verified against [`deny.toml`](deny.toml). No copyleft-only crates are used (dual-licensed `self_cell` `Apache-2.0 OR GPL-2.0-only` and `r-efi` `MIT OR Apache-2.0 OR LGPL-2.1-or-later` are used under `Apache-2.0` / `MIT`).
 
 | SPDX License Expression | Package Count |
 |---|---|
-| `MIT OR Apache-2.0` | 254 |
-| `MIT` | 121 |
+| `MIT OR Apache-2.0` | 256 |
+| `MIT` | 123 |
 | `Apache-2.0 OR MIT` | 71 |
 | `MIT/Apache-2.0` | 19 |
 | `Unicode-3.0` | 18 |
@@ -167,7 +169,7 @@ Compiled 100% from Rust to WebAssembly via `wasm-bindgen`, `js-sys`, `web-sys`, 
 
 ---
 
-## 6. Complete `Cargo.lock` Third-Party Crate Inventory (583 packages)
+## 6. Complete `Cargo.lock` Third-Party Crate Inventory (587 packages)
 
 | Crate | Version | License | Repository |
 |---|---|---|---|
@@ -268,6 +270,7 @@ Compiled 100% from Rust to WebAssembly via `wasm-bindgen`, `js-sys`, `web-sys`, 
 | `crypto-common` | `0.2.2` | `MIT OR Apache-2.0` | [github.com/RustCrypto/traits](https://github.com/RustCrypto/traits) |
 | `ctutils` | `0.4.8` | `Apache-2.0 OR MIT` | [github.com/RustCrypto/utils](https://github.com/RustCrypto/utils) |
 | `cursor-icon` | `1.2.0` | `MIT OR Apache-2.0 OR Zlib` | [github.com/rust-windowing/cursor-icon](https://github.com/rust-windowing/cursor-icon) |
+| `dashmap` | `6.2.1` | `MIT` | [github.com/xacrimon/dashmap](https://github.com/xacrimon/dashmap) |
 | `data-url` | `0.3.2` | `MIT OR Apache-2.0` | [github.com/servo/rust-url](https://github.com/servo/rust-url) |
 | `deranged` | `0.5.9` | `MIT OR Apache-2.0` | [github.com/jhpratt/deranged](https://github.com/jhpratt/deranged) |
 | `digest` | `0.11.3` | `MIT OR Apache-2.0` | [github.com/RustCrypto/traits](https://github.com/RustCrypto/traits) |
@@ -349,6 +352,7 @@ Compiled 100% from Rust to WebAssembly via `wasm-bindgen`, `js-sys`, `web-sys`, 
 | `guillotiere` | `0.7.0` | `MIT/Apache-2.0` | [github.com/nical/guillotiere](https://github.com/nical/guillotiere) |
 | `half` | `2.7.1` | `MIT OR Apache-2.0` | [github.com/VoidStarKat/half-rs](https://github.com/VoidStarKat/half-rs) |
 | `harfrust` | `0.12.0` | `MIT` | [github.com/harfbuzz/harfrust](https://github.com/harfbuzz/harfrust) |
+| `hashbrown` | `0.14.5` | `MIT OR Apache-2.0` | [github.com/rust-lang/hashbrown](https://github.com/rust-lang/hashbrown) |
 | `hashbrown` | `0.15.5` | `MIT OR Apache-2.0` | [github.com/rust-lang/hashbrown](https://github.com/rust-lang/hashbrown) |
 | `hashbrown` | `0.16.1` | `MIT OR Apache-2.0` | [github.com/rust-lang/hashbrown](https://github.com/rust-lang/hashbrown) |
 | `hashbrown` | `0.17.1` | `MIT OR Apache-2.0` | [github.com/rust-lang/hashbrown](https://github.com/rust-lang/hashbrown) |
@@ -583,6 +587,7 @@ Compiled 100% from Rust to WebAssembly via `wasm-bindgen`, `js-sys`, `web-sys`, 
 | `skrifa` | `0.49.0` | `MIT OR Apache-2.0` | [github.com/googlefonts/fontations](https://github.com/googlefonts/fontations) |
 | `slab` | `0.4.12` | `MIT` | [github.com/tokio-rs/slab](https://github.com/tokio-rs/slab) |
 | `slotmap` | `1.1.1` | `Zlib` | [github.com/orlp/slotmap](https://github.com/orlp/slotmap) |
+| `smallstr` | `0.3.1` | `MIT OR Apache-2.0` | [github.com/murarth/smallstr](https://github.com/murarth/smallstr) |
 | `smallvec` | `1.16.5` | `MIT OR Apache-2.0` | [github.com/servo/rust-smallvec](https://github.com/servo/rust-smallvec) |
 | `smithay-client-toolkit` | `0.19.2` | `MIT` | [github.com/smithay/client-toolkit](https://github.com/smithay/client-toolkit) |
 | `smol_str` | `0.2.2` | `MIT OR Apache-2.0` | [github.com/rust-analyzer/smol_str](https://github.com/rust-analyzer/smol_str) |
@@ -731,6 +736,7 @@ Compiled 100% from Rust to WebAssembly via `wasm-bindgen`, `js-sys`, `web-sys`, 
 | `xmlwriter` | `0.1.0` | `MIT` | [github.com/RazrFalcon/xmlwriter](https://github.com/RazrFalcon/xmlwriter) |
 | `yoke` | `0.8.4` | `Unicode-3.0` | [github.com/unicode-org/icu4x](https://github.com/unicode-org/icu4x) |
 | `yoke-derive` | `0.8.4` | `Unicode-3.0` | [github.com/unicode-org/icu4x](https://github.com/unicode-org/icu4x) |
+| `yrs` | `0.28.2` | `MIT` | [github.com/y-crdt/y-crdt/](https://github.com/y-crdt/y-crdt/) |
 | `zbus` | `5.19.0` | `MIT` | [github.com/z-galaxy/zbus/](https://github.com/z-galaxy/zbus/) |
 | `zbus_macros` | `5.19.0` | `MIT` | [github.com/z-galaxy/zbus/](https://github.com/z-galaxy/zbus/) |
 | `zbus_names` | `4.3.5` | `MIT` | [github.com/z-galaxy/zbus/](https://github.com/z-galaxy/zbus/) |
