@@ -264,6 +264,61 @@ RUST_LOG=info \
 ./papercraft-server-cli
 ```
 
+### Serving the Web App from the Same Server (`--web-dir`)
+
+`papercraft-server-cli` can also serve the static Web bundle, so one process and one port give every device both the sync API and the browser app. Build the bundle once with `cargo xtask web-build` (it lands in `dist/`) and pass that folder with `--web-dir` (or `PAPERCRAFT_WEB_DIR`). API routes under `/api/` always take precedence; every other path is answered from the bundle (with `index.html` for app routes). Without `--web-dir` the server behaves exactly as before and serves only the API.
+
+**Quick deploy on a Linux host (from the repository root):**
+
+```bash
+# One-time tool setup for the Web bundle
+rustup target add wasm32-unknown-unknown
+cargo install --locked trunk
+
+# Build the Web app and the server
+cargo xtask web-build
+cargo build --release -p papercraft-server-cli
+
+# Run both on port 8787 for every device on your network / VPN
+./target/release/papercraft-server-cli serve \
+  --bind 0.0.0.0:8787 \
+  --data-dir /var/lib/papercraft \
+  --web-dir dist
+```
+
+Open `http://<SERVER_IP>:8787` on any device, open **Profile → Sync**, enter the same address (`http://<SERVER_IP>:8787`) as the server URL, then create an account or sign in. Desktop and Android clients use that address too. Imports work the same way on every client: a zipped ink notebook (`.goodnotes`) or a ZIP of an exported folder is converted on the device that opens it, then the new notebooks, nested folders, and folder colors upload with the next sync and appear on every other signed-in device.
+
+> [!NOTE]
+> Large imported notebooks are uploaded as compact `.pcraft` files and must fit within `--max-notebook-mb` (default `128` MiB per notebook). Raise it (up to `512`) if a very large notebook fails to sync.
+
+**HTTPS (recommended for tablets and phones):** browsers on tablets and phones grant full storage features and avoid mixed-content blocks only on secure pages. Keep the server on `127.0.0.1:8787` and put any TLS reverse proxy in front of it (a web server with automatic certificates for a domain that points at this host, or the HTTPS forwarding of a private encrypted mesh VPN), forwarding all paths to `http://127.0.0.1:8787`.
+
+Then use the resulting `https://` address both in the browser and as the server URL in every client.
+
+**Run it as a service (`systemd`):** save as `/etc/systemd/system/papercraft.service`, copy the binary to `/usr/local/bin/` and the `dist/` folder to `/opt/papercraft/web`, then run `sudo systemctl enable --now papercraft`:
+
+```ini
+[Unit]
+Description=PaperCraft sync server and Web app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/papercraft-server-cli serve
+Environment=PAPERCRAFT_BIND=0.0.0.0:8787
+Environment=PAPERCRAFT_DATA_DIR=/var/lib/papercraft
+Environment=PAPERCRAFT_WEB_DIR=/opt/papercraft/web
+Environment=RUST_LOG=info
+StateDirectory=papercraft
+DynamicUser=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+To update later, pull the new code, rerun `cargo xtask web-build` and `cargo build --release -p papercraft-server-cli`, copy both outputs again, and `sudo systemctl restart papercraft`. Your accounts and notebooks stay in the data directory.
+
 ### Network, Firewall & Transport Security
 - **Same machine**: connect clients to `http://127.0.0.1:8787`.
 - **Across devices over LAN or mesh VPN**: connect Desktop (or HTTP Web) clients to `http://<SERVER_VPN_IP>:8787`, or `https://<SERVER_DOMAIN>` when placed behind a TLS reverse proxy.
@@ -289,6 +344,7 @@ RUST_LOG=info \
 | `--access-ttl-hours <N>` | `PAPERCRAFT_ACCESS_TTL_HOURS` | `24` | `1..=8760` | Bearer access token lifetime in hours |
 | `--refresh-ttl-days <N>` | `PAPERCRAFT_REFRESH_TTL_DAYS` | `30` | `1..=3650` | Refresh token lifetime in days |
 | `--max-notebook-mb <N>` | `PAPERCRAFT_MAX_NOTEBOOK_MB` | `128` | `1..=512` | Max compact `.pcraft` notebook upload size (MiB) |
+| `--web-dir <PATH>` | `PAPERCRAFT_WEB_DIR` | *(none)* | Folder with `index.html` | Also serves the static Web app (`cargo xtask web-build` output) on the same port; API routes keep priority |
 
 ### Administrative Subcommands
 

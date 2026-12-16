@@ -16,6 +16,7 @@ A structured guide to running PaperCraft in **development mode**, generating **W
 | **Server Tray app (GUI)** | `cargo run -p papercraft-server` | System tray icon & minimalist server control window |
 | **Web app (WebAssembly)** | `cargo xtask web` | Browser at `http://127.0.0.1:8080` (live reload) |
 | **Sync Server (CLI)** (optional) | `cargo run -p papercraft-server-cli -- serve --data-dir target/dev-server-data --bind 127.0.0.1:8787` | HTTP API at `http://127.0.0.1:8787` |
+| **Sync Server + Web app on one port** | `cargo xtask web-build`, then `cargo run --release -p papercraft-server-cli -- serve --data-dir target/dev-server-data --bind 0.0.0.0:8787 --web-dir dist` | Web app and sync API at `http://<host>:8787` for every device on the network |
 
 ### Generate Production / Release Builds
 

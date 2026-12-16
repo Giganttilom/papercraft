@@ -455,6 +455,7 @@ pub fn build_router(state: AppState) -> Router {
             "/api/v1/sync/prune-to-local",
             post(sync_routes::sync_prune_to_local),
         )
+        .fallback(crate::web_assets::serve_web_asset)
         .layer(DefaultBodyLimit::max(body_limit))
         .layer(middleware::from_fn(cors_middleware))
         .with_state(state)

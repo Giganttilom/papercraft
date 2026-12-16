@@ -61,6 +61,10 @@ struct ServeArgs {
     /// Maximum single notebook payload size in MiB.
     #[arg(long, env = "PAPERCRAFT_MAX_NOTEBOOK_MB", default_value_t = DEFAULT_MAX_NOTEBOOK_MB)]
     max_notebook_mb: usize,
+    /// Also serve the Web app from this folder (the `dist/` output of `cargo xtask web-build`),
+    /// so devices open one address for both the app and sync.
+    #[arg(long, env = "PAPERCRAFT_WEB_DIR")]
+    web_dir: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -144,11 +148,20 @@ fn build_server_config(args: ServeArgs) -> ServerConfig {
         args.max_notebook_mb,
     );
     cfg.extra_library_roots = exe_sibling_library_roots();
+    cfg.web_dir = args.web_dir;
     cfg
 }
 
 fn run_serve(args: ServeArgs) -> Result<(), String> {
     let config = build_server_config(args);
+    if let Some(dir) = &config.web_dir
+        && !dir.join("index.html").is_file()
+    {
+        return Err(format!(
+            "--web-dir `{}` has no index.html; build the Web app with `cargo xtask web-build` and pass its dist folder",
+            dir.display()
+        ));
+    }
     let meta = ensure_data_dir_and_meta(&config.data_dir)?;
     let db_path = config.db_path();
     let db = ServerDb::open(&db_path).map_err(|e| e.to_string())?;
@@ -201,6 +214,13 @@ fn run_serve(args: ServeArgs) -> Result<(), String> {
         println!("  Data Dir     : {}", config.data_dir.display());
         println!("  Database     : {}", db_path.display());
         println!("  Listening    : http://{}", config.bind_addr);
+        if let Some(dir) = &config.web_dir {
+            println!(
+                "  Web App      : {} (open http://{} in a browser)",
+                dir.display(),
+                config.bind_addr
+            );
+        }
         println!(
             "  Registration : {}",
             if config.registration_open {
@@ -788,6 +808,7 @@ mod tests {
             max_notebook_bytes: 128 * 1024 * 1024,
             max_request_bytes: 256 * 1024 * 1024,
             extra_library_roots: Vec::new(),
+            web_dir: None,
         };
         let discovery = Arc::new(LocalDiscoveryRegistry::for_config(&cfg));
         let state = AppState {
@@ -2745,5 +2766,183 @@ mod tests {
         assert_eq!(login_resp.status().as_u16(), 200);
         let login: AuthResponse = login_resp.body_mut().read_json().unwrap();
         assert_eq!(login.server_id.as_deref(), Some(sid_a_initial.as_str()));
+    }
+
+    /// Minimal zipped ink notebook builders for the import round trip below.
+    mod ink_fixture {
+        use std::io::{Cursor, Write};
+        use yrs::{Doc, GetString, ReadTxn, Transact, WriteTxn, Xml, XmlFragment, XmlTextPrelim};
+        use zip::{ZipWriter, write::SimpleFileOptions};
+
+        fn varint(mut n: usize) -> Vec<u8> {
+            let mut bytes = vec![];
+            while n >= 128 {
+                bytes.push(n as u8 | 128);
+                n >>= 7;
+            }
+            bytes.push(n as u8);
+            bytes
+        }
+
+        fn frame(data: &[u8]) -> Vec<u8> {
+            [varint(data.len()), data.to_vec()].concat()
+        }
+
+        fn field(id: usize, data: &[u8]) -> Vec<u8> {
+            [varint(id * 8 + 2), frame(data)].concat()
+        }
+
+        pub fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
+            let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+            for (name, data) in entries {
+                zip.start_file(*name, SimpleFileOptions::default()).unwrap();
+                zip.write_all(data).unwrap();
+            }
+            zip.finish().unwrap().into_inner()
+        }
+
+        fn notebook(notes: &[u8]) -> Vec<u8> {
+            let index = frame(&[field(1, b"a"), field(2, b"notes/a")].concat());
+            zip_of(&[
+                ("index.notes.pb", &index),
+                ("index.events.pb", &[]),
+                ("notes/a", notes),
+            ])
+        }
+
+        pub fn handwritten() -> Vec<u8> {
+            let mut tpl = b"tpl\0\0\0\0\0vuA(v)A(S(uu))A(S(uuuu))vA(f)\0\x02\0".to_vec();
+            tpl.extend(3f32.to_le_bytes());
+            tpl.extend([1, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
+            for x in [12f32, 15.] {
+                tpl.extend(x.to_le_bytes());
+            }
+            tpl.extend(0u32.to_le_bytes());
+            let size = (tpl.len() as u32).to_le_bytes();
+            tpl[4..8].copy_from_slice(&size);
+            let mut ink = b"bv4-".to_vec();
+            ink.extend(size);
+            ink.extend(&tpl);
+            ink.extend(b"bv4$");
+            notebook(&frame(&field(
+                7,
+                &[field(1, b"s"), field(2, &ink)].concat(),
+            )))
+        }
+
+        pub fn typed(title: &str, body: &str) -> Vec<u8> {
+            let doc = Doc::new();
+            {
+                let mut txn = doc.transact_mut();
+                let content = txn.get_or_insert_xml_fragment("content");
+                let t = content.push_back(&mut txn, XmlTextPrelim::new(title));
+                t.insert_attribute(&mut txn, "type", "title");
+                let b = content.push_back(&mut txn, XmlTextPrelim::new(body));
+                b.insert_attribute(&mut txn, "type", "p");
+                assert_eq!(b.get_string(&txn), body);
+            }
+            let update = doc
+                .transact()
+                .encode_state_as_update_v1(&yrs::StateVector::default());
+            notebook(&frame(&field(
+                13,
+                &[field(1, b"t"), field(10, &update)].concat(),
+            )))
+        }
+    }
+
+    #[test]
+    fn imported_notebook_folders_sync_through_the_server_to_another_device() {
+        use papercraft_engine::Session;
+        use papercraft_sync::{SyncHttpClient, run_sync_cycle};
+        use papercraft_sync_protocol::{LoginRequest, RegisterRequest};
+
+        let srv_dir = temp_dir("import_sync_srv");
+        let pc1_dir = temp_dir("import_sync_1");
+        let pc2_dir = temp_dir("import_sync_2");
+        let srv = spawn_server_on(&srv_dir.0);
+        let client = SyncHttpClient::new();
+
+        let mut auth1 = client
+            .register(
+                &srv.base_url,
+                &RegisterRequest {
+                    email: Some("import@example.com".to_string()),
+                    username: String::new(),
+                    password: "import-secret-pass".to_string(),
+                    display_name: Some("Importer".to_string()),
+                    device_name: Some("Tablet".to_string()),
+                },
+                "Tablet",
+            )
+            .unwrap();
+        let (pull1, _) = client.pull_with_refresh(&mut auth1, 0).unwrap();
+        let mut pc1 = Session::open_desktop_library(pc1_dir.0.clone());
+        pc1.enter_online_server_session(auth1, pull1);
+
+        // A whole exported folder tree: nested folders, a folder color and typed text.
+        let meta = br#"{"items":[{"path":"Uni","color":"blue"},
+            {"path":"Uni/Semester 1/Physik","color":"green"}],"compatibilityVersion":1}"#;
+        let hand = ink_fixture::handwritten();
+        let typed = ink_fixture::typed("Notizen", "Erste Zeile");
+        let bytes = ink_fixture::zip_of(&[
+            (".goodnotesmeta", meta),
+            ("Uni/Handschrift.goodnotes", &hand),
+            ("Uni/Semester 1/Physik/Notizen.goodnotes", &typed),
+        ]);
+        let report = pc1
+            .load_notebook_bytes(&bytes, Some("Uni.zip"), false)
+            .unwrap();
+        assert_eq!(report["notebooksImported"], 2, "{report}");
+
+        let mut acct1 = pc1.active_account_session().unwrap().clone();
+        let out1 = run_sync_cycle(&client, &mut acct1, &pc1.prepare_sync_batch().unwrap()).unwrap();
+        pc1.apply_sync_outcome(out1).unwrap();
+
+        // A second device signs in to the same server and receives everything.
+        let mut auth2 = client
+            .login(
+                &srv.base_url,
+                &LoginRequest {
+                    email: Some("import@example.com".to_string()),
+                    username: String::new(),
+                    password: "import-secret-pass".to_string(),
+                    device_name: Some("Laptop".to_string()),
+                },
+                "Laptop",
+            )
+            .unwrap();
+        let (pull2, _) = client.pull_with_refresh(&mut auth2, 0).unwrap();
+        let mut pc2 = Session::open_desktop_library(pc2_dir.0.clone());
+        pc2.enter_online_server_session(auth2, pull2);
+
+        let find = |title: &str| {
+            pc2.notebooks
+                .iter()
+                .find(|nb| nb.title == title)
+                .unwrap_or_else(|| panic!("{title} missing on the second device"))
+        };
+        let hand_nb = find("Handschrift");
+        assert_eq!(hand_nb.folder_path, "Uni");
+        assert!(!hand_nb.pages[0].strokes.is_empty());
+        let typed_nb = find("Notizen");
+        assert_eq!(typed_nb.folder_path, "Uni/Semester 1/Physik");
+        let texts: Vec<_> = typed_nb.pages[0]
+            .texts
+            .iter()
+            .map(|t| t.text.as_str())
+            .collect();
+        assert!(texts.contains(&"Notizen"), "{texts:?}");
+        assert!(texts.iter().any(|t| t.contains("Erste Zeile")), "{texts:?}");
+
+        let folders = &pc2.prefs.library_folders;
+        for path in ["Uni", "Uni/Semester 1", "Uni/Semester 1/Physik"] {
+            assert!(folders.iter().any(|f| f == path), "{path} in {folders:?}");
+        }
+        for path in ["Uni", "Uni/Semester 1/Physik"] {
+            let color = pc2.prefs.folder_color(path);
+            assert!(color.is_some(), "{path} lost its color");
+            assert_eq!(color, pc1.prefs.folder_color(path));
+        }
     }
 }

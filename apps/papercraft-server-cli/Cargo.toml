@@ -29,6 +29,8 @@ thiserror.workspace = true
 [dev-dependencies]
 ureq.workspace = true
 papercraft-engine.workspace = true
+zip = { version = "9.7", default-features = false, features = ["deflate-flate2"] }
+yrs = { version = "0.28", default-features = false }
 
 [lints]
 workspace = true

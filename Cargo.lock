@@ -3302,6 +3302,8 @@ dependencies = [
  "tokio",
  "ureq",
  "uuid",
+ "yrs",
+ "zip",
 ]
 
 [[package]]

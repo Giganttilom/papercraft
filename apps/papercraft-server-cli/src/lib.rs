@@ -13,6 +13,7 @@ pub mod auth;
 pub mod config;
 pub mod db;
 pub mod sync_routes;
+pub mod web_assets;
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};

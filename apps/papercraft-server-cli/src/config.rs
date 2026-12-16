@@ -23,6 +23,8 @@ pub struct ServerConfig {
     pub max_notebook_bytes: usize,
     pub max_request_bytes: usize,
     pub extra_library_roots: Vec<PathBuf>,
+    /// Optional static Web app bundle (`dist/`) served on the same address as the API.
+    pub web_dir: Option<PathBuf>,
 }
 
 impl ServerConfig {
@@ -50,6 +52,7 @@ impl ServerConfig {
             max_notebook_bytes,
             max_request_bytes,
             extra_library_roots: Vec::new(),
+            web_dir: None,
         }
     }
 
