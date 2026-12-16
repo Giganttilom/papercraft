@@ -218,9 +218,27 @@ pub fn try_acquire_workspace_lock(root_dir: &Path) -> WorkspaceLockOutcome {
             ));
         }
     };
-    match file.try_lock() {
+    let result = file.try_lock();
+    workspace_lock_outcome(file, result)
+}
+
+/// Maps a lock attempt to an outcome. Platforms whose standard library cannot lock files
+/// (for example Android) run a single app instance, so the library opens normally there
+/// instead of falling into read-only recovery; the open handle is kept as the marker.
+#[cfg(not(target_arch = "wasm32"))]
+fn workspace_lock_outcome(
+    file: fs::File,
+    result: Result<(), fs::TryLockError>,
+) -> WorkspaceLockOutcome {
+    match result {
         Ok(()) => WorkspaceLockOutcome::Acquired(file),
         Err(fs::TryLockError::WouldBlock) => WorkspaceLockOutcome::Busy,
+        Err(fs::TryLockError::Error(err)) if err.kind() == std::io::ErrorKind::Unsupported => {
+            log::warn!(
+                "Workspace file locking is unavailable on this platform ({err}); continuing without an exclusive lock."
+            );
+            WorkspaceLockOutcome::Acquired(file)
+        }
         Err(fs::TryLockError::Error(err)) => {
             WorkspaceLockOutcome::Unavailable(format!("workspace lock failed: {err}"))
         }
@@ -641,4 +659,60 @@ pub fn inspect_local_accounts_in_library(
             total_local_notebooks,
         },
     ))
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod workspace_lock_tests {
+    use super::*;
+
+    struct TempDir(PathBuf);
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn temp_dir(tag: &str) -> TempDir {
+        let dir = std::env::temp_dir().join(format!(
+            "papercraft-lock-{tag}-{}-{}",
+            std::process::id(),
+            ATOMIC_WRITE_SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = fs::create_dir_all(&dir);
+        TempDir(dir)
+    }
+
+    #[test]
+    fn platforms_without_file_locks_still_open_the_library_writable() {
+        let dir = temp_dir("unsupported");
+        let file = fs::File::create(dir.0.join(WORKSPACE_LOCK_FILE)).unwrap();
+        let unsupported =
+            std::io::Error::new(std::io::ErrorKind::Unsupported, "try_lock() not supported");
+        assert!(matches!(
+            workspace_lock_outcome(file, Err(fs::TryLockError::Error(unsupported))),
+            WorkspaceLockOutcome::Acquired(_)
+        ));
+    }
+
+    #[test]
+    fn real_lock_failures_still_protect_the_library() {
+        let dir = temp_dir("failure");
+        let path = dir.0.join(WORKSPACE_LOCK_FILE);
+        let denied = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied");
+        assert!(matches!(
+            workspace_lock_outcome(
+                fs::File::create(&path).unwrap(),
+                Err(fs::TryLockError::Error(denied))
+            ),
+            WorkspaceLockOutcome::Unavailable(_)
+        ));
+        assert!(matches!(
+            workspace_lock_outcome(
+                fs::File::create(&path).unwrap(),
+                Err(fs::TryLockError::WouldBlock)
+            ),
+            WorkspaceLockOutcome::Busy
+        ));
+    }
 }
