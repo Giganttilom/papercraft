@@ -293,6 +293,7 @@ PaperCraft brings notebooks, paper, and a pressure-aware drawing engine together
 | Format | Use |
 |---|---|
 | `.pcraft` | Native PaperCraft notebook file for saving and reopening editable notebooks (also reads legacy `.ncraft` files) |
+| `.goodnotes` | Open with Ctrl+O or drop onto the library to import PDF paper, embedded images, and editable handwriting. Save the imported copy as `.pcraft`. Typed text, complex shapes, and recordings may be omitted. |
 | `.pcraftpkg` | Complete workspace backup package containing notebooks and studio preferences (also reads legacy `.ncraftpkg`) |
 | `.pcraftstickers` | Portable custom sticker collection pack for exporting and importing saved elements |
 | `.pdf` | Import existing PDFs for annotation, print pages, or export notebooks as multi-page vector PDFs (with pass-through preservation of imported PDF vectors) |

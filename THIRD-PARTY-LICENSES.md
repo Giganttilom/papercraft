@@ -65,6 +65,7 @@ PaperCraft compiles and renders LaTeX math and chemistry expressions 100% locall
 | `jni` | `0.22.4` | jni team | `MIT OR Apache-2.0` | `papercraft-tablet` | [github.com/jni-rs/jni-rs](https://github.com/jni-rs/jni-rs) |
 | `js-sys` | `0.3.107` | The wasm-bindgen Developers | `MIT OR Apache-2.0` | `papercraft-sync-protocol`, `papercraft-web` | [github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys) |
 | `log` | `0.4.35` | The Rust Project Developers | `MIT OR Apache-2.0` | `papercraft`, `papercraft-android`, `papercraft-engine`, `papercraft-server`, `papercraft-server-cli`, `papercraft-sync`, `papercraft-tablet`, `papercraft-ui-egui`, `papercraft-updater`, `papercraft-web`, `workspace` | [github.com/rust-lang/log](https://github.com/rust-lang/log) |
+| `lz4_flex` | `0.13.2` | Pascal Seitz, Arthur Silva, ticki | `MIT` | `papercraft-engine` | [github.com/pseitz/lz4_flex](https://github.com/pseitz/lz4_flex) |
 | `png` | `0.17.16`, `0.18.1` | The image-rs Developers | `MIT OR Apache-2.0` | `xtask` | [github.com/image-rs/image-png](https://github.com/image-rs/image-png) |
 | `ratex-layout` | `0.1.16` | Upstream contributors | `MIT` | `papercraft-compose`, `workspace` | [github.com/erweixin/RaTeX](https://github.com/erweixin/RaTeX) |
 | `ratex-parser` | `0.1.16` | Upstream contributors | `MIT` | `papercraft-compose`, `workspace` | [github.com/erweixin/RaTeX](https://github.com/erweixin/RaTeX) |
@@ -86,18 +87,19 @@ PaperCraft compiles and renders LaTeX math and chemistry expressions 100% locall
 | `winit` | `0.30.13` | The winit contributors, Pierre Krieger | `Apache-2.0` | `papercraft-android`, `papercraft-server`, `papercraft-ui-egui`, `workspace` | [github.com/rust-windowing/winit](https://github.com/rust-windowing/winit) |
 | `winres` | `0.1.12` | Max Resch | `MIT` | `papercraft (build)`, `papercraft-server (build)` | [github.com/mxre/winres](https://github.com/mxre/winres) |
 | `zbus` | `5.19.0` | Zeeshan Ali Khan | `MIT` | `papercraft` | [github.com/z-galaxy/zbus/](https://github.com/z-galaxy/zbus/) |
+| `zip` | `9.9.0` | Mathijs van de Nes, Marli Frost, Ryan Levick, Chris Hennick | `MIT` | `papercraft-engine` | [github.com/zip-rs/zip2](https://github.com/zip-rs/zip2) |
 
 ---
 
 ## 4. Transitive Cargo License Summary & Preserved Upstream Notices
 
-All **577** third-party Cargo packages resolved in `Cargo.lock` use permissive, OSI/FSF-compatible licenses verified against [`deny.toml`](deny.toml). No copyleft-only crates are used (dual-licensed `self_cell` `Apache-2.0 OR GPL-2.0-only` and `r-efi` `MIT OR Apache-2.0 OR LGPL-2.1-or-later` are used under `Apache-2.0` / `MIT`).
+All **583** third-party Cargo packages resolved in `Cargo.lock` use permissive, OSI/FSF-compatible licenses verified against [`deny.toml`](deny.toml). No copyleft-only crates are used (dual-licensed `self_cell` `Apache-2.0 OR GPL-2.0-only` and `r-efi` `MIT OR Apache-2.0 OR LGPL-2.1-or-later` are used under `Apache-2.0` / `MIT`).
 
 | SPDX License Expression | Package Count |
 |---|---|
-| `MIT OR Apache-2.0` | 253 |
-| `MIT` | 118 |
-| `Apache-2.0 OR MIT` | 70 |
+| `MIT OR Apache-2.0` | 254 |
+| `MIT` | 121 |
+| `Apache-2.0 OR MIT` | 71 |
 | `MIT/Apache-2.0` | 19 |
 | `Unicode-3.0` | 18 |
 | `Apache-2.0` | 15 |
@@ -128,6 +130,7 @@ All **577** third-party Cargo packages resolved in `Cargo.lock` use permissive, 
 | `BSD-2-Clause` | 1 |
 | `BSD-3-Clause AND MIT` | 1 |
 | `BSD-3-Clause/MIT` | 1 |
+| `CC0-1.0 OR MIT-0 OR Apache-2.0` | 1 |
 | `MIT / Apache-2.0` | 1 |
 | `MIT AND BSD-3-Clause` | 1 |
 | `Unlicense` | 1 |
@@ -164,7 +167,7 @@ Compiled 100% from Rust to WebAssembly via `wasm-bindgen`, `js-sys`, `web-sys`, 
 
 ---
 
-## 6. Complete `Cargo.lock` Third-Party Crate Inventory (577 packages)
+## 6. Complete `Cargo.lock` Third-Party Crate Inventory (583 packages)
 
 | Crate | Version | License | Repository |
 |---|---|---|---|
@@ -247,6 +250,7 @@ Compiled 100% from Rust to WebAssembly via `wasm-bindgen`, `js-sys`, `web-sys`, 
 | `concurrent-queue` | `2.5.0` | `Apache-2.0 OR MIT` | [github.com/smol-rs/concurrent-queue](https://github.com/smol-rs/concurrent-queue) |
 | `console_error_panic_hook` | `0.1.7` | `Apache-2.0/MIT` | [github.com/rustwasm/console_error_panic_hook](https://github.com/rustwasm/console_error_panic_hook) |
 | `const-oid` | `0.10.3` | `Apache-2.0 OR MIT` | [github.com/RustCrypto/formats](https://github.com/RustCrypto/formats) |
+| `constant_time_eq` | `0.6.2` | `CC0-1.0 OR MIT-0 OR Apache-2.0` | [codeberg.org/cesarb/constant_time_eq](https://codeberg.org/cesarb/constant_time_eq) |
 | `cookie` | `0.18.2` | `MIT OR Apache-2.0` | [github.com/SergioBenitez/cookie-rs](https://github.com/SergioBenitez/cookie-rs) |
 | `cookie_store` | `0.22.1` | `MIT OR Apache-2.0` | [github.com/pfernie/cookie_store](https://github.com/pfernie/cookie_store) |
 | `core-foundation` | `0.10.1` | `MIT OR Apache-2.0` | [github.com/servo/core-foundation-rs](https://github.com/servo/core-foundation-rs) |
@@ -411,6 +415,7 @@ Compiled 100% from Rust to WebAssembly via `wasm-bindgen`, `js-sys`, `web-sys`, 
 | `litrs` | `1.0.1` | `MIT OR Apache-2.0` | [github.com/LukasKalbertodt/litrs](https://github.com/LukasKalbertodt/litrs) |
 | `lock_api` | `0.4.14` | `MIT OR Apache-2.0` | [github.com/Amanieu/parking_lot](https://github.com/Amanieu/parking_lot) |
 | `log` | `0.4.35` | `MIT OR Apache-2.0` | [github.com/rust-lang/log](https://github.com/rust-lang/log) |
+| `lz4_flex` | `0.13.2` | `MIT` | [github.com/pseitz/lz4_flex](https://github.com/pseitz/lz4_flex) |
 | `matchit` | `0.8.4` | `MIT AND BSD-3-Clause` | [github.com/ibraheemdev/matchit](https://github.com/ibraheemdev/matchit) |
 | `memchr` | `2.8.3` | `Unlicense OR MIT` | [github.com/BurntSushi/memchr](https://github.com/BurntSushi/memchr) |
 | `memmap2` | `0.9.11` | `MIT OR Apache-2.0` | [github.com/RazrFalcon/memmap2-rs](https://github.com/RazrFalcon/memmap2-rs) |
@@ -426,6 +431,7 @@ Compiled 100% from Rust to WebAssembly via `wasm-bindgen`, `js-sys`, `web-sys`, 
 | `ndk` | `0.9.0` | `MIT OR Apache-2.0` | [github.com/rust-mobile/ndk](https://github.com/rust-mobile/ndk) |
 | `ndk-context` | `0.1.1` | `MIT OR Apache-2.0` | [github.com/rust-windowing/android-ndk-rs](https://github.com/rust-windowing/android-ndk-rs) |
 | `ndk-sys` | `0.6.0+11769913` | `MIT OR Apache-2.0` | [github.com/rust-mobile/ndk](https://github.com/rust-mobile/ndk) |
+| `nix` | `0.32.0` | `MIT` | [github.com/nix-rust/nix](https://github.com/nix-rust/nix) |
 | `nohash-hasher` | `0.2.0` | `Apache-2.0 OR MIT` | [github.com/paritytech/nohash-hasher](https://github.com/paritytech/nohash-hasher) |
 | `nom` | `8.0.0` | `MIT` | [github.com/rust-bakery/nom](https://github.com/rust-bakery/nom) |
 | `num-conv` | `0.2.2` | `MIT OR Apache-2.0` | [github.com/jhpratt/num-conv](https://github.com/jhpratt/num-conv) |
@@ -625,6 +631,7 @@ Compiled 100% from Rust to WebAssembly via `wasm-bindgen`, `js-sys`, `web-sys`, 
 | `tree_magic_mini` | `3.2.2` | `MIT` | [github.com/mbrubeck/tree_magic/](https://github.com/mbrubeck/tree_magic/) |
 | `ttf-parser` | `0.25.1` | `MIT OR Apache-2.0` | [github.com/harfbuzz/ttf-parser](https://github.com/harfbuzz/ttf-parser) |
 | `type-map` | `0.5.1` | `MIT/Apache-2.0` | [github.com/kardeiz/type-map](https://github.com/kardeiz/type-map) |
+| `typed-path` | `0.13.0` | `MIT OR Apache-2.0` | [github.com/chipsenkbeil/typed-path](https://github.com/chipsenkbeil/typed-path) |
 | `typenum` | `1.20.1` | `MIT OR Apache-2.0` | [github.com/paholg/typenum](https://github.com/paholg/typenum) |
 | `uds_windows` | `1.2.1` | `MIT` | [github.com/haraldh/rust_uds_windows](https://github.com/haraldh/rust_uds_windows) |
 | `unicode-bidi` | `0.3.18` | `MIT OR Apache-2.0` | [github.com/servo/unicode-bidi](https://github.com/servo/unicode-bidi) |
@@ -733,9 +740,11 @@ Compiled 100% from Rust to WebAssembly via `wasm-bindgen`, `js-sys`, `web-sys`, 
 | `zerofrom` | `0.1.8` | `Unicode-3.0` | [github.com/unicode-org/icu4x](https://github.com/unicode-org/icu4x) |
 | `zerofrom-derive` | `0.1.8` | `Unicode-3.0` | [github.com/unicode-org/icu4x](https://github.com/unicode-org/icu4x) |
 | `zeroize` | `1.9.1` | `Apache-2.0 OR MIT` | [github.com/RustCrypto/utils](https://github.com/RustCrypto/utils) |
+| `zeroize_derive` | `1.5.0` | `Apache-2.0 OR MIT` | [github.com/RustCrypto/utils](https://github.com/RustCrypto/utils) |
 | `zerotrie` | `0.2.5` | `Unicode-3.0` | [github.com/unicode-org/icu4x](https://github.com/unicode-org/icu4x) |
 | `zerovec` | `0.11.9` | `Unicode-3.0` | [github.com/unicode-org/icu4x](https://github.com/unicode-org/icu4x) |
 | `zerovec-derive` | `0.11.7` | `Unicode-3.0` | [github.com/unicode-org/icu4x](https://github.com/unicode-org/icu4x) |
+| `zip` | `9.9.0` | `MIT` | [github.com/zip-rs/zip2](https://github.com/zip-rs/zip2) |
 | `zlib-rs` | `0.6.8` | `Zlib` | [github.com/trifectatechfoundation/zlib-rs](https://github.com/trifectatechfoundation/zlib-rs) |
 | `zmij` | `1.0.23` | `MIT` | [github.com/dtolnay/zmij](https://github.com/dtolnay/zmij) |
 | `zune-core` | `0.4.12` | `MIT OR Apache-2.0 OR Zlib` | [github.com/etemesi254/zune-image/tree/dev/zune-core](https://github.com/etemesi254/zune-image/tree/dev/zune-core) |

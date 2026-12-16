@@ -11,6 +11,7 @@
 )]
 
 pub mod commands;
+mod ink_archive;
 pub mod library;
 pub mod sync_state;
 pub mod web_storage;

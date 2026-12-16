@@ -214,8 +214,8 @@ const COMMANDS: &[CommandSpec] = &[
     },
     CommandSpec {
         id: "notebook.load",
-        label: "Open Notebook (.pcraft)",
-        description: "Load a .pcraft or legacy .ncraft notebook document into the workspace library",
+        label: "Open Notebook",
+        description: "Open a .pcraft, .ncraft, or .goodnotes file in the library",
     },
     CommandSpec {
         id: "package.export",
@@ -2273,7 +2273,7 @@ fn decode_image_with_orientation(
     Err(invalid(id, "unsupported or unrecognized image format"))
 }
 
-fn decode_and_normalize_image(
+pub(crate) fn decode_and_normalize_image(
     id: &str,
     raw_bytes: &[u8],
 ) -> Result<(u32, u32, Vec<u8>), EngineError> {
@@ -5173,35 +5173,27 @@ fn cmd_notebook_load(
     params: &Value,
 ) -> Result<Value, EngineError> {
     let p: LoadNotebookParams = parse_params(id, params)?;
-    let doc = match (p.json, p.bytes, p.path) {
-        (Some(text), _, _) => load_document(&text)
-            .map_err(|err| invalid(id, format!("invalid .pcraft notebook: {err}")))?,
-        (None, Some(raw), _) => decode_notebook_bytes(id, &raw)?,
+    let replace = p.replace_active == Some(true);
+    let source = p.source_name.as_deref();
+    match (p.json, p.bytes, p.path) {
+        (Some(text), _, _) => {
+            let doc = load_document(&text)
+                .map_err(|err| invalid(id, format!("invalid .pcraft notebook: {err}")))?;
+            insert_loaded_document(id, session, doc, source, replace, true)
+        }
+        (None, Some(raw), _) => session.load_notebook_bytes(&raw, source, replace),
         (None, None, Some(path_str)) => {
             let clean = sanitize_io_path(id, &path_str)?;
             let raw = std::fs::read(&clean)
                 .map_err(|err| invalid(id, format!("failed to read notebook file: {err}")))?;
-            decode_notebook_bytes(id, &raw)?
+            let name = source.or_else(|| clean.file_name()?.to_str());
+            session.load_notebook_bytes(&raw, name, replace)
         }
-        (None, None, None) => {
-            return Err(invalid(
-                id,
-                "provide `path`, `bytes`, or `json` to open a notebook",
-            ));
-        }
-    };
-    insert_loaded_document(
-        id,
-        session,
-        doc,
-        p.source_name.as_deref(),
-        p.replace_active == Some(true),
-        true,
-    )
-}
-
-fn decode_notebook_bytes(id: &str, raw: &[u8]) -> Result<papercraft_doc::Document, EngineError> {
-    load_document_bytes(raw).map_err(|err| invalid(id, format!("invalid .pcraft notebook: {err}")))
+        (None, None, None) => Err(invalid(
+            id,
+            "provide `path`, `bytes`, or `json` to open a notebook",
+        )),
+    }
 }
 
 fn insert_loaded_document(
@@ -5728,22 +5720,32 @@ impl Session {
         Ok(bytes)
     }
 
-    /// Loads a `.pcraft` (or legacy `.ncraft`) notebook directly from raw bytes (used by browser file pickers and drag-and-drop).
+    /// Loads a native notebook or imports a zipped ink archive directly from raw bytes (used by browser file pickers and drag-and-drop).
     pub fn load_notebook_bytes(
         &mut self,
         bytes: &[u8],
         source_name: Option<&str>,
         replace_active: bool,
     ) -> Result<Value, EngineError> {
-        let doc = decode_notebook_bytes("notebook.load", bytes)?;
-        insert_loaded_document(
-            "notebook.load",
-            self,
-            doc,
-            source_name,
-            replace_active,
-            true,
-        )
+        let id = "notebook.load";
+        let (doc, partial) = if bytes.starts_with(b"PK\x03\x04") {
+            crate::ink_archive::import(bytes, source_name)
+                .map_err(|message| invalid(id, message))?
+        } else {
+            (
+                load_document_bytes(bytes)
+                    .map_err(|err| invalid(id, format!("invalid .pcraft notebook: {err}")))?,
+                false,
+            )
+        };
+        let mut result = insert_loaded_document(id, self, doc, source_name, replace_active, true)?;
+        if partial {
+            let warning =
+                "Some page items or backgrounds could not be imported. Keep the original file.";
+            self.last_export_status = Some(format!("Opened {}. {warning}", self.doc.title));
+            result["warning"] = json!(warning);
+        }
+        Ok(result)
     }
 
     /// Exports custom stickers and their folder metadata without including notebooks or preferences.

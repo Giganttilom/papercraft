@@ -546,7 +546,12 @@ fn trigger_blob_download(filename: &str, mime: &str, bytes: &[u8]) -> Result<(),
 }
 
 fn trigger_input_file_picker(kind: FileDialogKind, events: SharedFileEvents, ctx: SharedEguiCtx) {
-    let accept = format!(".{}", kind.extension());
+    let accept = kind
+        .open_extensions()
+        .iter()
+        .map(|ext| format!(".{ext}"))
+        .collect::<Vec<_>>()
+        .join(",");
     trigger_input_accept_picker(&accept, events, ctx);
 }
 

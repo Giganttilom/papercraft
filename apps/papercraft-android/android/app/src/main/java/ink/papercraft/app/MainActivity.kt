@@ -60,7 +60,7 @@ class MainActivity : GameActivity() {
     }
 
     private class UnsupportedExternalFileException(displayName: String) : IllegalArgumentException(
-        "Unsupported file \"$displayName\". PaperCraft opens .pcraft, .pcraftpkg, and .pdf files.",
+        "Unsupported file \"$displayName\". PaperCraft opens .pcraft, .goodnotes, .pcraftpkg, and .pdf files.",
     )
 
     @Volatile
@@ -912,6 +912,7 @@ class MainActivity : GameActivity() {
                 m1 == 'C'.code &&
                 ((m2 == 'F'.code && m3 == 'T'.code) || (m2 == 'P'.code && m3 == 'K'.code))
             if (isMagic) return true
+            if (m0 == 'P'.code && m1 == 'K'.code && m2 == 3 && m3 == 4) return true
         }
         val pdfScanLimit = min(len, 1024)
         for (i in 0..(pdfScanLimit - 5)) {

@@ -451,7 +451,9 @@ fn is_picked_pdf(picked: &PickedOpenFile) -> bool {
     match picked {
         PickedOpenFile::Path(path) => is_pdf_path(path),
         PickedOpenFile::Bytes { name, bytes } => {
-            papercraft_doc::looks_like_pdf_bytes(bytes) || is_pdf_path(std::path::Path::new(name))
+            !bytes.starts_with(b"PK\x03\x04")
+                && (papercraft_doc::looks_like_pdf_bytes(bytes)
+                    || is_pdf_path(std::path::Path::new(name)))
         }
     }
 }
@@ -1118,7 +1120,7 @@ impl FileDialogKind {
             Self::Pdf => &["pdf"],
             Self::Svg => &["svg"],
             Self::Png => &["png"],
-            Self::Pcraft => &["pcraft", "ncraft"],
+            Self::Pcraft => &["pcraft", "ncraft", "goodnotes"],
             Self::Package => &["pcraftpkg", "ncraftpkg"],
             Self::StickerPack => &["pcraftstickers"],
         }
@@ -3345,7 +3347,12 @@ impl PaperCraftApp {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn handle_native_dropped_bytes(&mut self, bytes: Vec<u8>, drop_pdf_target: PdfImportTarget) {
-        if papercraft_doc::looks_like_pdf_bytes(&bytes) {
+        if bytes.starts_with(b"PK\x03\x04") {
+            let _ = self.load_picked_open_file(PickedOpenFile::Bytes {
+                name: "Imported notebook.goodnotes".to_string(),
+                bytes,
+            });
+        } else if papercraft_doc::looks_like_pdf_bytes(&bytes) {
             if self.view.screen == AppScreen::Editor && self.session.is_read_only() {
                 self.session.last_export_status = Some(
                     "Read-Only mode is active — unlock the notebook to insert files.".to_string(),
@@ -3428,7 +3435,10 @@ impl PaperCraftApp {
         for file in dropped {
             let path = file.path();
             let is_notebook = path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-                e.eq_ignore_ascii_case("pcraft") || e.eq_ignore_ascii_case("ncraft")
+                FileDialogKind::Pcraft
+                    .open_extensions()
+                    .iter()
+                    .any(|ext| e.eq_ignore_ascii_case(ext))
             });
             let is_pkg = is_package_path(path);
             if is_notebook || is_pkg {
@@ -12652,6 +12662,20 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn notebook_archive_with_an_embedded_pdf_uses_the_notebook_picker() {
+        assert!(
+            FileDialogKind::Pcraft
+                .open_extensions()
+                .contains(&"goodnotes")
+        );
+        assert_eq!(FileDialogKind::Pcraft.extension(), "pcraft");
+        assert!(!is_picked_pdf(&PickedOpenFile::Bytes {
+            name: "Physics.goodnotes".into(),
+            bytes: b"PK\x03\x04attachments/paper%PDF-1.7".to_vec(),
+        }));
     }
 
     #[test]

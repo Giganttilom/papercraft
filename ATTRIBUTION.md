@@ -58,4 +58,4 @@ Repository README and Android distribution badges (not compiled into application
 
 ## Rust Crate & Runtime Dependencies
 
-All Cargo dependencies declared in [Cargo.toml](Cargo.toml) and [Cargo.lock](Cargo.lock) (including `egui`/`eframe`, `hayro` with PDFium/Foxit and Adobe CMap notices, `resvg`/`tiny-skia`, `fontdue`, `image`, `redb`, `axum`, `tokio`, `argon2`, `ureq`/`rustls`/`ring`, `winit`, and `wasm-bindgen`) are governed by their own permissive open-source licenses, verified against [deny.toml](deny.toml), and cataloged in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+All Cargo dependencies declared in [Cargo.toml](Cargo.toml) and [Cargo.lock](Cargo.lock) (including `egui`/`eframe`, `hayro` with PDFium/Foxit and Adobe CMap notices, `resvg`/`tiny-skia`, `fontdue`, `image`, `zip`, `lz4_flex`, `redb`, `axum`, `tokio`, `argon2`, `ureq`/`rustls`/`ring`, `winit`, and `wasm-bindgen`) are governed by their own permissive open-source licenses, verified against [deny.toml](deny.toml), and cataloged in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).

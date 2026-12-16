@@ -755,7 +755,7 @@ fn draw_home_package_button_with_align(
 
 fn draw_home_open_pcraft_button(app: &mut PaperCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     if toolbar_icon_button(ui, Icon::FolderOpen, None, false, true, t)
-        .on_hover_text("Open .pcraft notebook file from disk (Ctrl+O)")
+        .on_hover_text("Open .pcraft or .goodnotes notebook (Ctrl+O)")
         .clicked()
     {
         app.trigger_open_notebook_dialog();

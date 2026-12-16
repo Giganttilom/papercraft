@@ -56,7 +56,9 @@
                 <data android:pathPattern=".*\\.PCRAFTPKG" />
                 <data android:pathPattern=".*\\..*\\.PCRAFTPKG" />
                 <data android:pathPattern=".*\\.ncraft" />
+                <data android:pathPattern=".*\\.goodnotes" />
                 <data android:pathPattern=".*\\..*\\.ncraft" />
+                <data android:pathPattern=".*\\..*\\.goodnotes" />
             </intent-filter>
 
             <!-- Match .pcraft / .pcraftpkg / .ncraft URIs when providers attach a MIME type -->
@@ -81,7 +83,9 @@
                 <data android:pathPattern=".*\\.PCRAFTPKG" />
                 <data android:pathPattern=".*\\..*\\.PCRAFTPKG" />
                 <data android:pathPattern=".*\\.ncraft" />
+                <data android:pathPattern=".*\\.goodnotes" />
                 <data android:pathPattern=".*\\..*\\.ncraft" />
+                <data android:pathPattern=".*\\..*\\.goodnotes" />
             </intent-filter>
 
             <!-- Match opaque content:// URIs from Downloads/Drive/mail and PDF files -->

@@ -93,7 +93,7 @@ const RUNTIME_CREDITS: &[CreditRow] = &[
     CreditRow {
         name: "Platform & WASM Bridges",
         license: "MIT / Apache-2.0 / BSL-1.0 / Unlicense",
-        summary: "serde, flate2, zlib-rs, zbus, ksni, clipboard-win, tray-icon, jni, and wasm-bindgen/web-sys.",
+        summary: "serde, zip, lz4_flex, flate2, zlib-rs, zbus, ksni, clipboard-win, tray-icon, jni, and wasm-bindgen/web-sys.",
     },
 ];
 
