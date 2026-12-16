@@ -257,7 +257,7 @@ fn queue_opened_file_event<'local>(
     if bytes.len() > MAX_IMPORTED_FILE_BYTES {
         if let Ok(mut guard) = state_lock().lock() {
             guard.motion.push_file_event(AndroidFileEvent::Error(
-                "Selected file exceeds the 128 MiB limit.".into(),
+                "This file is larger than the 128 MiB limit for this file type.".into(),
             ));
         }
         request_repaint();
@@ -273,6 +273,54 @@ fn queue_opened_file_event<'local>(
     }
     request_repaint();
     Ok(())
+}
+
+extern "system" fn native_on_file_staging<'local>(
+    mut unowned_env: EnvUnowned<'local>,
+    _this: JObject<'local>,
+    jname: JString<'local>,
+) {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<()> {
+            let name = if jname.is_null() {
+                "document".to_string()
+            } else {
+                jname.try_to_string(env)?
+            };
+            if let Ok(mut guard) = state_lock().lock() {
+                guard
+                    .motion
+                    .push_file_event(AndroidFileEvent::Preparing { name });
+            }
+            request_repaint();
+            Ok(())
+        })
+        .resolve::<LogErrorAndDefault>();
+}
+
+extern "system" fn native_on_file_staged<'local>(
+    mut unowned_env: EnvUnowned<'local>,
+    _this: JObject<'local>,
+    jpath: JString<'local>,
+    external: jboolean,
+) {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<()> {
+            let event = if jpath.is_null() {
+                AndroidFileEvent::Error("The file could not be prepared for import.".into())
+            } else {
+                AndroidFileEvent::OpenedPath {
+                    path: std::path::PathBuf::from(jpath.try_to_string(env)?),
+                    external,
+                }
+            };
+            if let Ok(mut guard) = state_lock().lock() {
+                guard.motion.push_file_event(event);
+            }
+            request_repaint();
+            Ok(())
+        })
+        .resolve::<LogErrorAndDefault>();
 }
 
 extern "system" fn native_on_file_opened<'local>(
@@ -497,6 +545,22 @@ pub fn init_bridge(vm_ptr: *mut c_void, activity_ptr: *mut c_void) -> Result<(),
                     jni_str!("nativeOnExternalFileOpened"),
                     jni_str!("(Ljava/lang/String;[B)V"),
                     native_on_external_file_opened as *const () as *mut c_void,
+                )
+            },
+            // SAFETY: Method name, signature "(Ljava/lang/String;)V", and `native_on_file_staging` ABI match MainActivity.kt.
+            unsafe {
+                NativeMethod::from_raw_parts(
+                    jni_str!("nativeOnFileStaging"),
+                    jni_str!("(Ljava/lang/String;)V"),
+                    native_on_file_staging as *const () as *mut c_void,
+                )
+            },
+            // SAFETY: Method name, signature "(Ljava/lang/String;Z)V", and `native_on_file_staged` ABI match MainActivity.kt.
+            unsafe {
+                NativeMethod::from_raw_parts(
+                    jni_str!("nativeOnFileStaged"),
+                    jni_str!("(Ljava/lang/String;Z)V"),
+                    native_on_file_staged as *const () as *mut c_void,
                 )
             },
             // SAFETY: Method name, signature "(ZLjava/lang/String;)V", and `native_on_file_result` ABI match MainActivity.kt.

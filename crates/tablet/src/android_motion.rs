@@ -117,9 +117,26 @@ impl AndroidInsets {
 /// Asynchronous file picker, SAF export, or external intent open event queued from the Android Activity.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AndroidFileEvent {
-    Opened { name: String, bytes: Vec<u8> },
-    ExternalOpened { name: String, bytes: Vec<u8> },
-    Saved { message: String },
+    Opened {
+        name: String,
+        bytes: Vec<u8>,
+    },
+    ExternalOpened {
+        name: String,
+        bytes: Vec<u8>,
+    },
+    /// A large notebook archive is being copied into app storage before it is opened.
+    Preparing {
+        name: String,
+    },
+    /// A notebook archive copied into app storage, opened by path instead of through memory.
+    OpenedPath {
+        path: std::path::PathBuf,
+        external: bool,
+    },
+    Saved {
+        message: String,
+    },
     Cancelled,
     Error(String),
 }

@@ -188,6 +188,15 @@ pub fn map_file_event(ev: AndroidFileEvent) -> AsyncFileEvent {
         AndroidFileEvent::ExternalOpened { name, bytes } => {
             AsyncFileEvent::OpenedExternal(PickedOpenFile::Bytes { name, bytes })
         }
+        AndroidFileEvent::Preparing { name } => AsyncFileEvent::Preparing { name },
+        AndroidFileEvent::OpenedPath {
+            path,
+            external: false,
+        } => AsyncFileEvent::Opened(PickedOpenFile::Path(path)),
+        AndroidFileEvent::OpenedPath {
+            path,
+            external: true,
+        } => AsyncFileEvent::OpenedExternal(PickedOpenFile::Path(path)),
         AndroidFileEvent::Saved { message } => AsyncFileEvent::Saved { message },
         AndroidFileEvent::Cancelled => AsyncFileEvent::Cancelled,
         AndroidFileEvent::Error(err) => AsyncFileEvent::Error(err),
@@ -607,6 +616,28 @@ mod tests {
             ext_ev,
             AsyncFileEvent::OpenedExternal(PickedOpenFile::Bytes { ref name, ref bytes })
                 if name == "PaperCraft_Complete_Package.pcraftpkg" && bytes == b"PCPK"
+        ));
+
+        assert!(matches!(
+            map_file_event(AndroidFileEvent::Preparing {
+                name: "Uni.zip".into()
+            }),
+            AsyncFileEvent::Preparing { ref name } if name == "Uni.zip"
+        ));
+        let staged = std::path::PathBuf::from("/cache/papercraft-staged-imports/1/Uni.zip");
+        assert!(matches!(
+            map_file_event(AndroidFileEvent::OpenedPath {
+                path: staged.clone(),
+                external: false,
+            }),
+            AsyncFileEvent::Opened(PickedOpenFile::Path(ref p)) if p == &staged
+        ));
+        assert!(matches!(
+            map_file_event(AndroidFileEvent::OpenedPath {
+                path: staged.clone(),
+                external: true,
+            }),
+            AsyncFileEvent::OpenedExternal(PickedOpenFile::Path(ref p)) if p == &staged
         ));
 
         assert_eq!(

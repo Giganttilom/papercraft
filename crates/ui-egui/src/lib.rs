@@ -1163,8 +1163,17 @@ pub enum PickedOpenFile {
 pub enum AsyncFileEvent {
     Opened(PickedOpenFile),
     OpenedExternal(PickedOpenFile),
-    Saved { message: String },
-    Printed { message: String },
+    /// A large notebook archive is being copied into app storage; the file follows as
+    /// `Opened`/`OpenedExternal` with a path, or as `Error`.
+    Preparing {
+        name: String,
+    },
+    Saved {
+        message: String,
+    },
+    Printed {
+        message: String,
+    },
     Cancelled,
     Error(String),
 }
@@ -1838,6 +1847,8 @@ pub struct PaperCraftApp {
     #[cfg(not(target_arch = "wasm32"))]
     pdf_import_job: Option<PendingPdfImportState>,
     notebook_import_job: Option<notebook_import::NotebookImportJob>,
+    /// Drop the next staged archive: its import was cancelled while it was still copying.
+    notebook_import_discard: bool,
     active_pdf_export: Option<ActivePdfExport>,
     pub(crate) pdf_export_stepped_in_show_ui: bool,
     active_print_job: Option<ActivePrintJob>,
@@ -1964,6 +1975,7 @@ impl PaperCraftApp {
             #[cfg(not(target_arch = "wasm32"))]
             pdf_import_job: None,
             notebook_import_job: None,
+            notebook_import_discard: false,
             active_pdf_export: None,
             pdf_export_stepped_in_show_ui: false,
             active_print_job: None,
@@ -3408,6 +3420,7 @@ impl PaperCraftApp {
                     AsyncFileEvent::OpenedExternal(picked) => {
                         self.handle_external_open_file_event(picked);
                     }
+                    AsyncFileEvent::Preparing { name } => notebook_import::preparing(self, name),
                     AsyncFileEvent::Saved { message } | AsyncFileEvent::Printed { message } => {
                         self.session.last_export_status = Some(message);
                     }
@@ -3416,6 +3429,9 @@ impl PaperCraftApp {
                         self.view.pending_template_import = None;
                         self.session.last_export_status =
                             Some("File dialog cancelled.".to_string());
+                    }
+                    AsyncFileEvent::Error(msg) if notebook_import::owns_pending_error(self) => {
+                        notebook_import::fail_preparing(self, msg);
                     }
                     AsyncFileEvent::Error(msg) => {
                         let had_sticker_import =

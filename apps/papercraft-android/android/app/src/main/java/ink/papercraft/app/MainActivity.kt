@@ -47,7 +47,16 @@ import kotlin.math.min
 class MainActivity : GameActivity() {
 
     companion object {
-        private const val MAX_READ_BYTES = 512 * 1024 * 1024
+        // Files passed to Rust in memory; matches MAX_IMPORTED_FILE_BYTES in papercraft-tablet.
+        private const val MAX_READ_BYTES = 128 * 1024 * 1024
+        // Zipped notebooks and folder exports are copied to app cache and opened by path,
+        // so they never sit in the Java heap. Matches MAX_FOLDER_ARCHIVE_BYTES in the engine.
+        private const val MAX_STAGED_ARCHIVE_BYTES = 1L shl 30
+        private const val STAGED_ARCHIVE_SPACE_MARGIN = 32L * 1024 * 1024
+        private const val STALE_STAGED_IMPORT_MS = 6L * 60 * 60 * 1000
+        // Same name as STAGED_IMPORT_DIR in crates/ui-egui/src/notebook_import.rs, which
+        // deletes each staged copy once it has been read.
+        private const val STAGED_IMPORT_DIR = "papercraft-staged-imports"
         private const val ACTION_HISTORICAL_MOVE = -2
         private const val IME_SESSION_FLAG_PASSWORD = 1
         private const val IME_SESSION_FLAG_MULTILINE = 2
@@ -145,6 +154,10 @@ class MainActivity : GameActivity() {
 
     private external fun nativeOnFileResult(cancelled: Boolean, message: String)
 
+    private external fun nativeOnFileStaging(name: String)
+
+    private external fun nativeOnFileStaged(path: String, external: Boolean)
+
     private external fun nativeOnStylusDevicesChanged(summaryCsv: String)
 
     private external fun nativeOnTextInputState(
@@ -209,6 +222,7 @@ class MainActivity : GameActivity() {
         if (savedInstanceState == null) {
             queueIncomingIntent(intent)
             sweepStalePendingExports()
+            sweepStaleStagedImports()
         } else {
             pendingSavePath = savedInstanceState.getString(KEY_PENDING_SAVE_PATH)
         }
@@ -853,6 +867,10 @@ class MainActivity : GameActivity() {
             }
         }
         try {
+            val acceptsArchives = expectedExtensions.isEmpty() ||
+                expectedExtensions.contains("zip") ||
+                expectedExtensions.contains("goodnotes")
+            if (acceptsArchives && stageArchiveIfZip(uri, name, isExternalOpen)) return
             val bytes = readUriBytesBounded(uri, validateExternalHeader = isExternalOpen, displayName = name)
             if (!activityDestroyed && rustBridgeReady) {
                 safeNativeCall {
@@ -875,6 +893,97 @@ class MainActivity : GameActivity() {
                     nativeOnFileResult(false, "Error: Could not read file (${t.message ?: "I/O error"})")
                 }
             }
+        }
+    }
+
+    /**
+     * Copies a ZIP-based notebook archive into app cache in small chunks and hands Rust its
+     * path, so large folder exports never have to fit in the Java heap. Returns false (with
+     * nothing read beyond the header) when the file is not a ZIP archive.
+     */
+    private fun stageArchiveIfZip(uri: Uri, displayName: String, isExternalOpen: Boolean): Boolean {
+        val stream = contentResolver.openInputStream(uri)
+            ?: throw IllegalStateException("Input stream unavailable")
+        stream.use { input ->
+            val head = ByteArray(4)
+            var filled = 0
+            while (filled < head.size) {
+                val n = input.read(head, filled, head.size - filled)
+                if (n <= 0) break
+                filled += n
+            }
+            val isZip = filled == 4 &&
+                head[0] == 'P'.code.toByte() &&
+                head[1] == 'K'.code.toByte() &&
+                head[2] == 3.toByte() &&
+                head[3] == 4.toByte()
+            if (!isZip) return false
+            val size = knownUriSize(uri)
+            if (size > MAX_STAGED_ARCHIVE_BYTES) {
+                throw IllegalStateException("File exceeds the 1 GB import limit")
+            }
+            val dir = File(File(cacheDir, STAGED_IMPORT_DIR), "${System.currentTimeMillis()}-${System.nanoTime()}")
+            if (!dir.mkdirs()) throw IllegalStateException("Could not prepare app storage")
+            try {
+                if (size > 0 && dir.usableSpace < size + STAGED_ARCHIVE_SPACE_MARGIN) {
+                    throw IllegalStateException("Not enough free storage to import this file")
+                }
+                if (!activityDestroyed && rustBridgeReady) {
+                    safeNativeCall { nativeOnFileStaging(displayName) }
+                }
+                val target = File(dir, stagedFileName(displayName))
+                FileOutputStream(target).use { out ->
+                    out.write(head, 0, filled)
+                    var total = filled.toLong()
+                    val buf = ByteArray(256 * 1024)
+                    while (true) {
+                        if (activityDestroyed) throw IllegalStateException("Import interrupted")
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        total += n
+                        if (total > MAX_STAGED_ARCHIVE_BYTES) {
+                            throw IllegalStateException("File exceeds the 1 GB import limit")
+                        }
+                        out.write(buf, 0, n)
+                    }
+                }
+                if (activityDestroyed || !rustBridgeReady) {
+                    dir.deleteRecursively()
+                    return true
+                }
+                safeNativeCall { nativeOnFileStaged(target.absolutePath, isExternalOpen) }
+                return true
+            } catch (t: Throwable) {
+                dir.deleteRecursively()
+                throw t
+            }
+        }
+    }
+
+    /** Keeps the original name (shown in the import summary) as a safe single path segment. */
+    private fun stagedFileName(displayName: String): String {
+        val cleaned = displayName
+            .map { c -> if (c.isISOControl() || c in "/\\:*?\"<>|") '_' else c }
+            .joinToString("")
+            .trim()
+            .trimStart('.')
+            .take(120)
+            .ifEmpty { "Imported notebooks" }
+        val ext = cleaned.substringAfterLast('.', "").lowercase()
+        return if (ext == "zip" || ext == "goodnotes") cleaned else "$cleaned.zip"
+    }
+
+    /** Removes staged archives left behind by an import that never finished. */
+    private fun sweepStaleStagedImports() {
+        try {
+            fileIoExecutor.execute {
+                val root = File(cacheDir, STAGED_IMPORT_DIR)
+                val cutoff = System.currentTimeMillis() - STALE_STAGED_IMPORT_MS
+                root.listFiles()?.forEach { dir ->
+                    if (dir.lastModified() < cutoff) dir.deleteRecursively()
+                }
+            }
+        } catch (_: Throwable) {
         }
     }
 
@@ -959,7 +1068,7 @@ class MainActivity : GameActivity() {
     ): ByteArray {
         val size = knownUriSize(uri)
         if (size > MAX_READ_BYTES) {
-            throw IllegalStateException("File exceeds 512 MiB limit")
+            throw IllegalStateException("File exceeds 128 MiB limit")
         }
         // Read large files straight into one exact-size array instead of buffering twice.
         if (size in 1..MAX_READ_BYTES.toLong()) {
@@ -994,7 +1103,7 @@ class MainActivity : GameActivity() {
                 if (n <= 0) break
                 total += n
                 if (total > MAX_READ_BYTES) {
-                    throw IllegalStateException("File exceeds 512 MiB limit")
+                    throw IllegalStateException("File exceeds 128 MiB limit")
                 }
                 out.write(buf, 0, n)
                 if (!headerChecked && total >= 1024) {
